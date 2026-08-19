@@ -1,0 +1,4 @@
+node_modules/
+dist/
+wyrestorm.db
+wyrestorm.db-journal

@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mock WyreStorm Developer Panel</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #10151c;
+      --surface: #18212b;
+      --surface-raised: #202c38;
+      --border: #344353;
+      --text: #edf3f8;
+      --muted: #a8b5c1;
+      --accent: #4bc0c8;
+      --warning: #f0b45b;
+      --critical: #f27676;
+      --success: #7bd88f;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background: var(--background);
+      color: var(--text);
+      font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    header {
+      padding: 28px clamp(18px, 5vw, 64px) 22px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, #182935, #111820 70%);
+    }
+
+    header h1 { margin: 0 0 5px; font-size: clamp(25px, 4vw, 38px); }
+    header p { margin: 0; color: var(--muted); }
+
+    main {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      padding: 22px clamp(18px, 5vw, 64px) 48px;
+    }
+
+    section {
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+    }
+
+    section.wide { grid-column: 1 / -1; }
+    h2 { margin: 0 0 13px; font-size: 18px; }
+    h3 { margin: 0 0 9px; font-size: 16px; }
+    p { margin: 7px 0; }
+    .muted { color: var(--muted); }
+    .status {
+      margin: 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--muted);
+      background: rgb(255 255 255 / 3%);
+    }
+    .status.error { border-color: var(--critical); color: #ffd0d0; }
+    .status.success { border-color: var(--success); color: #c8ffd0; }
+
+    .toolbar, .button-row, .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .toolbar { grid-column: 1 / -1; }
+    button {
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 8px 11px;
+      color: #081316;
+      background: var(--accent);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 650;
+    }
+    button.secondary { color: var(--text); background: transparent; }
+    button.warning { border-color: var(--warning); color: #1f1607; background: var(--warning); }
+    button:disabled { cursor: wait; opacity: .55; }
+    label { color: var(--muted); font-size: 13px; }
+    input, select {
+      width: 82px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 7px;
+      color: var(--text);
+      background: var(--surface-raised);
+      font: inherit;
+    }
+    select { width: 100px; }
+    .form-block {
+      margin: 13px 0 0;
+      padding-top: 13px;
+      border-top: 1px solid var(--border);
+    }
+    .form-block:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+    .data-list { display: grid; gap: 10px; }
+    .card {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-raised);
+    }
+    .data-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 3px 0;
+      border-bottom: 1px dotted rgb(168 181 193 / 25%);
+    }
+    .data-row:last-child { border-bottom: 0; }
+    .data-label { color: var(--muted); }
+    .data-value { overflow-wrap: anywhere; text-align: right; }
+    .empty { color: var(--muted); font-style: italic; }
+    pre {
+      min-height: 115px;
+      max-height: 310px;
+      margin: 0;
+      overflow: auto;
+      padding: 12px;
+      border-radius: 7px;
+      color: #d8f8e4;
+      background: #0b1015;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .severity-warning { color: var(--warning); }
+    .severity-critical { color: var(--critical); }
+    .online { color: var(--success); }
+    .offline { color: var(--critical); }
+    .scenario-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .scenario-grid button { color: var(--text); background: transparent; }
+    .scenario-grid button:first-child { color: #081316; background: var(--accent); }
+    @media (max-width: 560px) {
+      main { display: block; padding: 15px; }
+      section { margin-bottom: 15px; }
+      .data-row { display: block; }
+      .data-value { display: block; text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Mock WyreStorm</h1>
+    <p>Static developer control panel for device, matrix, telemetry, and simulation state.</p>
+  </header>
+  <main>
+    <div class="toolbar">
+      <p id="status" class="status" role="status" aria-live="polite">Loading panel data…</p>
+      <button id="reset" type="button" data-endpoint="/api/reset">Reset environment</button>
+      <button id="refresh" class="secondary" type="button">Refresh snapshots</button>
+    </div>
+
+    <section id="devices">
+      <h2>Devices</h2>
+      <div class="data-list"><p class="empty">Loading devices…</p></div>
+    </section>
+
+    <section id="routes">
+      <h2>Matrix routes</h2>
+      <div class="data-list"><p class="empty">Loading routes…</p></div>
+    </section>
+
+    <section id="telemetry">
+      <h2>Telemetry</h2>
+      <div class="data-list"><p class="empty">Loading telemetry…</p></div>
+    </section>
+
+    <section id="alerts">
+      <h2>Alerts</h2>
+      <div class="data-list"><p class="empty">Loading alerts…</p></div>
+    </section>
+
+    <section id="events">
+      <h2>Recent events</h2>
+      <div class="data-list"><p class="empty">Loading events…</p></div>
+    </section>
+
+    <section id="simulation" class="wide">
+      <h2>Simulation settings</h2>
+      <div id="simulation-summary" class="data-list"><p class="empty">Loading simulation settings…</p></div>
+      <div class="form-block">
+        <form id="latency-form" class="form-row">
+          <label for="latency-min">Latency min (ms)</label>
+          <input id="latency-min" name="min" type="number" min="0" step="any" value="0">
+          <label for="latency-max">max</label>
+          <input id="latency-max" name="max" type="number" min="0" step="any" value="0">
+          <button type="submit">Apply latency</button>
+        </form>
+      </div>
+      <div class="form-block">
+        <form id="failure-form" class="form-row">
+          <label for="failure-enabled">Failure</label>
+          <select id="failure-enabled" name="enabled">
+            <option value="false">disabled</option>
+            <option value="true">enabled</option>
+          </select>
+          <label for="failure-status">status</label>
+          <select id="failure-status" name="statusCode">
+            <option value="400">400</option>
+            <option value="401">401</option>
+            <option value="404">404</option>
+            <option value="409">409</option>
+            <option value="429">429</option>
+            <option value="500">500</option>
+            <option value="503" selected>503</option>
+          </select>
+          <label for="failure-probability">probability</label>
+          <input id="failure-probability" name="probability" type="number" min="0" max="1" step="0.1" value="0">
+          <button type="submit">Apply failure</button>
+        </form>
+      </div>
+      <div class="form-block">
+        <div class="scenario-grid" aria-label="Simulation scenarios">
+          <button type="button" data-endpoint="/api/simulation/scenario/normal">Normal</button>
+          <button type="button" data-endpoint="/api/simulation/scenario/meeting-room-start">Meeting room start</button>
+          <button type="button" data-endpoint="/api/simulation/scenario/device-offline">Device offline</button>
+          <button type="button" data-endpoint="/api/simulation/scenario/overheating">Overheating</button>
+          <button type="button" data-endpoint="/api/simulation/scenario/slow-network">Slow network</button>
+          <button type="button" data-endpoint="/api/simulation/scenario/unstable-network">Unstable network</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="operations">
+      <h2>Active operations</h2>
+      <div class="data-list"><p class="empty">No tracked operations.</p></div>
+    </section>
+
+    <section id="live" class="wide">
+      <h2>Live WebSocket events</h2>
+      <pre id="live-events" aria-live="polite"></pre>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const simulationDefaults = {
+        latency: { enabled: false, min: 0, max: 0 },
+        failure: { enabled: false, statusCode: 503, probability: 0 },
+        legacyErrorEnabled: false
+      };
+      let simulationState = clone(simulationDefaults);
+      let lastScenario = "normal";
+      const operationIds = new Set();
+
+      const section = (id) => document.getElementById(id);
+      const status = section("status");
+      const liveEvents = section("live-events");
+
+      function clone(value) {
+        return JSON.parse(JSON.stringify(value));
+      }
+
+      function displayValue(value) {
+        if (value === undefined || value === null) return "—";
+        return typeof value === "string" ? value : JSON.stringify(value);
+      }
+
+      function showStatus(message, kind) {
+        status.textContent = message;
+        status.className = `status${kind ? ` ${kind}` : ""}`;
+      }
+
+      function errorMessage(error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+
+      function showSectionError(target, message) {
+        const list = target.querySelector(".data-list") || target;
+        const error = document.createElement("p");
+        error.className = "status error";
+        error.textContent = message;
+        list.replaceChildren(error);
+      }
+
+      function emptyMessage(message) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = message;
+        return empty;
+      }
+
+      function addValue(parent, label, value) {
+        const row = document.createElement("div");
+        row.className = "data-row";
+        const labelNode = document.createElement("span");
+        labelNode.className = "data-label";
+        labelNode.textContent = label;
+        const valueNode = document.createElement("span");
+        valueNode.className = "data-value";
+        valueNode.textContent = displayValue(value);
+        row.append(labelNode, valueNode);
+        parent.append(row);
+      }
+
+      function card(title, values) {
+        const item = document.createElement("article");
+        item.className = "card";
+        const heading = document.createElement("h3");
+        heading.textContent = title;
+        item.append(heading);
+        for (const [label, value] of values) addValue(item, label, value);
+        return item;
+      }
+
+      async function requestJson(url, options) {
+        const response = await fetch(url, options);
+        const text = await response.text();
+        let body = null;
+        if (text) {
+          try {
+            body = JSON.parse(text);
+          } catch {
+            body = { message: text };
+          }
+        }
+        if (!response.ok) {
+          const message = body && body.error && body.error.message
+            ? body.error.message
+            : `Request failed with HTTP ${response.status}`;
+          throw new Error(message);
+        }
+        return body;
+      }
+
+      async function postJson(url, body = {}) {
+        return requestJson(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+      }
+
+      async function loadSnapshot(url, sectionId, render) {
+        try {
+          const body = await requestJson(url);
+          render(body);
+          return body;
+        } catch (error) {
+          showSectionError(section(sectionId), errorMessage(error));
+          throw error;
+        }
+      }
+
+      function renderDevices(devices) {
+        const target = section("devices");
+        const list = target.querySelector(".data-list");
+        list.replaceChildren();
+        if (!Array.isArray(devices) || devices.length === 0) {
+          list.append(emptyMessage("No devices reported."));
+          return;
+        }
+        for (const device of devices) {
+          const values = [
+            ["ID", device.id],
+            ["Type", device.type],
+            ["Online", device.online ? "yes" : "no"],
+            ["Temperature", device.temperature]
+          ];
+          if (device.type === "display") {
+            values.push(
+              ["Power", device.power ? "on" : "off"],
+              ["Input", device.input],
+              ["Volume", device.volume],
+              ["Muted", device.muted ? "yes" : "no"],
+              ["Signal", device.signal]
+            );
+          }
+          const item = card(device.name || device.id, values);
+          const reboot = document.createElement("button");
+          reboot.type = "button";
+          reboot.className = "secondary";
+          reboot.textContent = "Start reboot operation";
+          reboot.addEventListener("click", () => void rebootDevice(device.id, reboot));
+          item.append(reboot);
+          list.append(item);
+        }
+      }
+
+      function renderRoutes(routes) {
+        const list = section("routes").querySelector(".data-list");
+        list.replaceChildren();
+        if (!Array.isArray(routes) || routes.length === 0) {
+          list.append(emptyMessage("No matrix routes reported."));
+          return;
+        }
+        for (const route of routes) {
+          list.append(card(`${route.input} → ${route.output}`, [["Input", route.input], ["Output", route.output]]));
+        }
+      }
+
+      function renderTelemetry(records) {
+        const list = section("telemetry").querySelector(".data-list");
+        list.replaceChildren();
+        if (!Array.isArray(records) || records.length === 0) {
+          list.append(emptyMessage("No telemetry reported."));
+          return;
+        }
+        for (const record of records) {
+          list.append(card(record.deviceId, [
+            ["Temperature", record.temperature],
+            ["Signal", record.signal],
+            ["Timestamp", record.timestamp]
+          ]));
+        }
+      }
+
+      function renderAlerts(alerts) {
+        const list = section("alerts").querySelector(".data-list");
+        list.replaceChildren();
+        if (!Array.isArray(alerts) || alerts.length === 0) {
+          list.append(emptyMessage("No active alerts."));
+          return;
+        }
+        for (const alert of alerts) {
+          const item = card(alert.type, [
+            ["Device", alert.deviceId],
+            ["Severity", alert.severity],
+            ["Message", alert.message],
+            ["Acknowledged", alert.acknowledged ? "yes" : "no"],
+            ["Timestamp", alert.timestamp]
+          ]);
+          const severity = item.querySelector("h3");
+          severity.className = alert.severity === "critical" ? "severity-critical" : "severity-warning";
+          list.append(item);
+        }
+      }
+
+      function renderEvents(result) {
+        const list = section("events").querySelector(".data-list");
+        list.replaceChildren();
+        const events = result && Array.isArray(result.data) ? result.data : [];
+        if (events.length === 0) {
+          list.append(emptyMessage("No recent events."));
+          return;
+        }
+        for (const event of events) {
+          list.append(card(event.type, [
+            ["ID", event.id],
+            ["Device", event.deviceId],
+            ["Property", event.property],
+            ["Message", event.message],
+            ["Timestamp", event.timestamp]
+          ]));
+        }
+      }
+
+      function renderSimulation() {
+        const list = section("simulation-summary");
+        list.replaceChildren(
+          card("Current client snapshot", [
+            ["Last scenario", lastScenario],
+            ["Latency", simulationState.latency],
+            ["Failure", simulationState.failure],
+            ["Legacy error", simulationState.legacyErrorEnabled ? "enabled" : "disabled"]
+          ])
+        );
+      }
+
+      function renderOperations(operations) {
+        const list = section("operations").querySelector(".data-list");
+        list.replaceChildren();
+        if (operations.length === 0) {
+          list.append(emptyMessage("No tracked operations. Start a reboot from a device card."));
+          return;
+        }
+        for (const operation of operations) {
+          list.append(card(operation.operationId, [
+            ["Device", operation.deviceId],
+            ["Type", operation.type],
+            ["Status", operation.status],
+            ["Message", operation.message],
+            ["Timestamp", operation.timestamp]
+          ]));
+        }
+      }
+
+      async function refreshOperations() {
+        const ids = Array.from(operationIds);
+        if (ids.length === 0) {
+          renderOperations([]);
+          return [];
+        }
+        try {
+          const operations = await Promise.all(ids.map((operationId) =>
+            requestJson(`/api/operations/${encodeURIComponent(operationId)}`)
+          ));
+          renderOperations(operations);
+          return operations;
+        } catch (error) {
+          showSectionError(section("operations"), errorMessage(error));
+          throw error;
+        }
+      }
+
+      function setSimulationFromResponse(body) {
+        if (body && body.simulation) simulationState = clone(body.simulation);
+        renderSimulation();
+      }
+
+      function setSimulationForScenario(name) {
+        simulationState = clone(simulationDefaults);
+        if (name === "slow-network") {
+          simulationState.latency = { enabled: true, min: 500, max: 3000 };
+        }
+        if (name === "unstable-network") {
+          simulationState.failure = { enabled: true, statusCode: 503, probability: 0.5 };
+        }
+        lastScenario = name;
+        renderSimulation();
+      }
+
+      async function refreshPanel() {
+        const snapshots = [
+          { sectionId: "devices", promise: loadSnapshot("/api/devices", "devices", renderDevices) },
+          { sectionId: "routes", promise: loadSnapshot("/api/matrix/routes", "routes", renderRoutes) },
+          { sectionId: "telemetry", promise: loadSnapshot("/api/telemetry", "telemetry", renderTelemetry) },
+          { sectionId: "alerts", promise: loadSnapshot("/api/alerts", "alerts", renderAlerts) },
+          { sectionId: "events", promise: loadSnapshot("/api/events?limit=20", "events", renderEvents) },
+          { sectionId: "operations", promise: refreshOperations() }
+        ];
+        const results = await Promise.allSettled(snapshots.map(({ promise }) => promise));
+        const failures = results.flatMap((result, index) => result.status === "rejected"
+          ? [{ sectionId: snapshots[index].sectionId, message: errorMessage(result.reason) }]
+          : []);
+        if (failures.length > 0) {
+          showStatus(`${failures.length} panel request(s) failed; see the affected section.`, "error");
+        } else {
+          showStatus(`Snapshots refreshed at ${new Date().toLocaleTimeString()}.`, "success");
+        }
+        return { ok: failures.length === 0, failures };
+      }
+
+      async function invokeAction(button, endpoint, requestBody) {
+        button.disabled = true;
+        try {
+          const body = await postJson(endpoint, requestBody);
+          if (endpoint === "/api/reset") {
+            operationIds.clear();
+            simulationState = clone(simulationDefaults);
+            lastScenario = "normal";
+          } else if (endpoint.includes("/api/simulation/scenario/")) {
+            setSimulationForScenario(endpoint.split("/").pop());
+            operationIds.clear();
+          } else {
+            setSimulationFromResponse(body);
+          }
+          const refreshResult = await refreshPanel();
+          if (!refreshResult.ok) {
+            showStatus(`Completed ${endpoint}, but ${refreshResult.failures.length} snapshot request(s) failed.`, "error");
+            return;
+          }
+          showStatus(`Completed ${endpoint}.`, "success");
+        } catch (error) {
+          if (endpoint.startsWith("/api/simulation/")) {
+            showSectionError(section("simulation"), errorMessage(error));
+          }
+          showStatus(errorMessage(error), "error");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      async function rebootDevice(deviceId, button) {
+        button.disabled = true;
+        try {
+          const body = await postJson(`/api/devices/${encodeURIComponent(deviceId)}/reboot`);
+          if (body && body.operationId) operationIds.add(body.operationId);
+          await refreshOperations();
+          showStatus(`Started reboot operation for ${deviceId}.`, "success");
+        } catch (error) {
+          showStatus(error instanceof Error ? error.message : String(error), "error");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      function connectWebSocket() {
+        try {
+          const socket = new WebSocket(`${location.origin.replace("http", "ws")}/ws/events`);
+          socket.addEventListener("open", () => showStatus("Live WebSocket events connected.", "success"));
+          socket.addEventListener("message", (message) => {
+            const json = String(message.data);
+            liveEvents.textContent = liveEvents.textContent ? `${liveEvents.textContent}\n${json}` : json;
+          });
+          socket.addEventListener("error", () => showStatus("Live WebSocket events are unavailable.", "error"));
+          socket.addEventListener("close", () => showStatus("Live WebSocket events disconnected.", "error"));
+        } catch (error) {
+          showStatus(error instanceof Error ? error.message : String(error), "error");
+        }
+      }
+
+      document.querySelectorAll("button[data-endpoint]").forEach((button) => {
+        button.addEventListener("click", () => void invokeAction(button, button.dataset.endpoint));
+      });
+      section("refresh").addEventListener("click", () => void refreshPanel());
+
+      section("latency-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const body = {
+          min: Number(form.elements.min.value),
+          max: Number(form.elements.max.value)
+        };
+        void invokeAction(form.querySelector("button"), "/api/simulation/latency", body);
+      });
+
+      section("failure-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const body = {
+          enabled: form.elements.enabled.value === "true",
+          statusCode: Number(form.elements.statusCode.value),
+          probability: Number(form.elements.probability.value)
+        };
+        void invokeAction(form.querySelector("button"), "/api/simulation/failure", body);
+      });
+
+      renderSimulation();
+      connectWebSocket();
+      void refreshPanel();
+      window.setInterval(() => void refreshPanel(), 5000);
+    })();
+  </script>
+</body>
+</html>
